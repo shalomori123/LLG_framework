@@ -1,32 +1,39 @@
 # 5. Introduction
 
-*(One paragraph per subsection, per the guidelines.)*
-
 **Background.** When light interacts with matter, its electromagnetic field
 carries both an electric and a magnetic component. Conventional optics treats
 the interaction almost exclusively through the electric field, and the optical
 magnetic field is neglected as insignificant. Recent work by our supervisors
 shows that this neglect is not always justified: the optical magnetic field
-alone, entered into the Landau–Lifshitz–Gilbert equation, produces a
+alone, entered into the Landau-Lifshitz-Gilbert equation, produces a
 helicity-dependent torque on the magnetization [1], and it contributes to the
 Faraday and inverse Faraday effects [2]. Studying this interaction
 computationally requires solving Maxwell's equations and the magnetization
 dynamics as one coupled system, with numerical noise far below effects that
 are many orders of magnitude smaller than the driving field.
 
+**Starting point.** The lab's previous simulation was a CPU (NumPy) code that
+was very slow and hard to work with. A full run of all twelve material cases
+took about 24 hours, and because the program kept its whole output in memory,
+it exceeded the RAM of every computer we tried before the run could finish.
+The code itself was spread over many files, with configuration values mixed
+into the core of the algorithm, so changing a parameter meant editing the
+solver. Making the program run to the end at all was the first obstacle of
+this project.
+
 **Objectives.** The goal of this project is to build a fast, validated
-simulation framework for the coupled light–magnetization problem: (i) solve
-Maxwell's equations and the Landau–Lifshitz–Gilbert (LLG) equation as a
+simulation framework for the coupled light-magnetization problem: (i) solve
+Maxwell's equations and the Landau-Lifshitz-Gilbert (LLG) equation as a
 two-way coupled system in one dimension; (ii) accelerate the computation on a
 GPU so that production runs complete in minutes rather than hours; (iii)
 resolve magneto-optical signatures at the 10⁻⁹ level of the field, choosing
-the arithmetic precision by measuring its accuracy–performance trade-off; and
+the arithmetic precision by measuring its accuracy-performance trade-off; and
 (iv) validate the results against the lab's previous CPU method and its
 reference results.
 
-**Scope.** The framework treats one-dimensional layered geometries — a thin
-magnetic film (Co, Fe, or Ni) with a conductive cap (Au or Pt) in vacuum —
-excited by a femtosecond–picosecond Gaussian pulse at λ = 784 nm. Two
+**Scope.** The framework treats one-dimensional layered geometries: a thin
+magnetic film (Co, Fe, or Ni) with a conductive cap (Au or Pt) in vacuum,
+excited by a femtosecond-picosecond Gaussian pulse at λ = 784 nm. Two
 simulation presets are provided: a subwavelength high-resolution grid for
 in-material magnetization dynamics, and a propagation-scale grid for
 reflection/transmission analysis. The implementation targets a single NVIDIA
@@ -43,15 +50,13 @@ discusses the results and their limitations, and Chapter 11 concludes.
 
 # 6. Literature and State-of-the-Art Review
 
-*(1–2 paragraphs per the guidelines.)*
-
 The finite-difference time-domain (FDTD) method is the standard direct solver
 for Maxwell's equations in the time domain; our formulation follows
-Sullivan's textbook treatment [3]. The Landau–Lifshitz–Gilbert equation
+Sullivan's textbook treatment [3]. The Landau-Lifshitz-Gilbert equation
 [4, 5] is the established description of magnetization dynamics in
-ferromagnets. Their combination into a mutually coupled FDTD–LLG scheme —
-where the optical magnetic field drives the magnetization and the
-magnetization acts back on the field — was demonstrated by Choi et al. [6],
+ferromagnets. Their combination into a mutually coupled FDTD-LLG scheme,
+in which the optical magnetic field drives the magnetization and the
+magnetization acts back on the field, was demonstrated by Choi et al. [6],
 whose one-dimensional formulation is the methodological basis of this work.
 Our supervisors showed that for ultrashort, circularly polarized pulses the
 optical magnetic field in the LLG equation produces a helicity-dependent
@@ -78,15 +83,23 @@ signatures, which is the gap this project addresses.
 
 # 7. Theoretical Background
 
-*(~1 page per the guidelines.)*
+The simulated system couples two sets of equations (Figure 7.1): Maxwell's
+equations carry the light through the layered structure, and the LLG equation
+evolves the magnetization of the magnetic film. A pulse enters from vacuum and
+meets the metal stack (Figure 7.2), where part of it is reflected, part
+absorbed and part transmitted.
 
-**The FDTD method (after Sullivan [3], Ch. 1).** For a plane wave
+![Figure 7.1: The two-way coupling: Maxwell's equations give the optical field H that drives the LLG equation, and the magnetization M returns to Maxwell's equations through B = μ₀(H + M).](figures/fig7_1_coupling.png)
+
+![Figure 7.2: The one-dimensional geometry: a Gaussian pulse (E_y shown, z in m) propagates through vacuum toward the metal layers.](figures/fig7_2_geometry.png)
+
+**The FDTD method (after Sullivan [3], Sections 1.1-1.3 and 1.7).** For a plane wave
 propagating along z, Maxwell's curl equations reduce to two scalar equations
-per polarization. For (E_x, H_y):
+per polarization. For $(E_x, H_y)$:
 
-∂E_x/∂t = −(1/ε₀ε_r) ∂H_y/∂z − (σ/ε₀ε_r) E_x,  ∂H_y/∂t = −(1/μ₀) ∂E_x/∂z
+$$\frac{\partial E_x}{\partial t} = -\frac{1}{\varepsilon_0 \varepsilon_r}\frac{\partial H_y}{\partial z} - \frac{\sigma}{\varepsilon_0 \varepsilon_r} E_x, \qquad \frac{\partial H_y}{\partial t} = -\frac{1}{\mu_0}\frac{\partial E_x}{\partial z}$$
 
-and the same pair, with the opposite sign, couples (E_y, H_x). Both the time
+and the same pair, with the opposite sign, couples $(E_y, H_x)$. Both the time
 and the space derivatives are replaced by central differences. For these to
 be centred, E and H are *interleaved in space and time*: E is evaluated at
 whole cells k and half time steps, H at half cells k ± ½ and whole time
@@ -94,53 +107,72 @@ steps. Each field is then advanced from its own previous value and the two
 neighbouring values of the other field, so the simulation alternates: all H
 values, then all E values, then H again.
 
-Sullivan normalizes the electric field, Ẽ = √(ε₀/μ₀) E, so that both
-equations carry the same coefficient c₀Δt/Δz. Stability requires that a wave
-not cross more than one cell per time step (the Courant condition). Like
-Sullivan, we choose Δt = Δz/(2c₀), which makes the vacuum coefficient exactly
-½. In our indexing H[k] sits half a cell to the left of E[k]:
+Sullivan normalizes the electric field,
 
-H_x[k] += ½ (E_y[k] − E_y[k−1]),  H_y[k] −= ½ (E_x[k] − E_x[k−1])
-E_y[k] = ca[k] E_y[k] + cb[k] (H_x[k+1] − H_x[k]),  E_x[k] = ca[k] E_x[k] − cb[k] (H_y[k+1] − H_y[k])
+$$Ẽ = \sqrt{\frac{\varepsilon_0}{\mu_0}}\, E$$
+
+so that both equations carry the same coefficient $c_0 \Delta t / \Delta z$.
+Stability requires that a wave not cross more than one cell per time step
+(the Courant condition, [3], Section 1.2). Like Sullivan, we choose
+
+$$\Delta t = \frac{\Delta z}{2 c_0}$$
+
+which makes the vacuum coefficient exactly ½. In our indexing H[k] sits half
+a cell to the left of E[k], and one time step of the field update is:
+
+```c
+hx[k] = hx[k] + 0.5*(ey[k] - ey[k-1]);
+hy[k] = hy[k] - 0.5*(ex[k] - ex[k-1]);
+ey[k] = ca[k]*ey[k] + cb[k]*(hx[k+1] - hx[k]);
+ex[k] = ca[k]*ex[k] - cb[k]*(hy[k+1] - hy[k]);
+```
 
 In a lossy dielectric the conduction term is averaged over the two time
-levels, which gives the coefficients ca = (1−η)/(1+η) and
-cb = ½/(ε_r(1+η)), with η = σΔt/(2ε₀ε_r) (Sullivan's lossy-medium section).
-In vacuum ca = 1 and cb = ½; in the metal layers they make the film reflect
-and absorb.
+levels, which gives the coefficients ([3], Section 1.7)
 
-The grid must end without reflecting. With Δt = Δz/(2c₀) a wave needs
-exactly two time steps to cross one cell, so the edge value is the
-neighbour's value from two steps earlier, E^n(0) = E^{n−2}(1), and likewise
-at the far end (Sullivan's one-dimensional absorbing boundary condition).
+$$ca = \frac{1-\eta}{1+\eta}, \qquad cb = \frac{0.5}{\varepsilon_r (1+\eta)}, \qquad \eta = \frac{\sigma \Delta t}{2 \varepsilon_0 \varepsilon_r}$$
+
+In vacuum $ca = 1$ and $cb = 0.5$; in the metal layers they make the film
+reflect and absorb.
+
+The grid must end without reflecting. With $\Delta t = \Delta z / 2c_0$ a wave
+needs exactly two time steps to cross one cell, so the edge value is the
+neighbour's value from two steps earlier, and likewise at the far end (the
+one-dimensional absorbing boundary condition, [3], Section 1.3):
+
+$$E^{n}(0) = E^{n-2}(1)$$
 
 **The LLG equation.** The magnetization M of a ferromagnetic cell precesses
 around the local magnetic field H and relaxes toward it with the
 dimensionless Gilbert damping α:
 
-dM/dt = −γμ₀ (M × H) + (α/|M|) (M × dM/dt)
+$$\frac{d\mathbf{M}}{dt} = -\gamma \mu_0 \, \mathbf{M} \times \mathbf{H} + \frac{\alpha}{|\mathbf{M}|}\, \mathbf{M} \times \frac{d\mathbf{M}}{dt}$$
 
 where γ is the gyromagnetic ratio. We integrate the equivalent explicit
-(Landau–Lifshitz) form, which has no dM/dt on the right-hand side:
+(Landau-Lifshitz) form, which has no $d\mathbf{M}/dt$ on the right-hand side:
 
-dM/dt = −γ_LL μ₀ (M × H) − (λ μ₀/|M|) M × (M × H),  γ_LL = γ/(1+α²), λ = α γ_LL
+$$\frac{d\mathbf{M}}{dt} = -\gamma_{LL} \mu_0 \, \mathbf{M} \times \mathbf{H} - \frac{\lambda \mu_0}{|\mathbf{M}|}\, \mathbf{M} \times (\mathbf{M} \times \mathbf{H})$$
+
+with
+
+$$\gamma_{LL} = \frac{\gamma}{1+\alpha^2}, \qquad \lambda = \alpha \gamma_{LL}$$
 
 Two properties matter here. First, the equation preserves |M| exactly (both
 terms are perpendicular to M), which provides a sharp numerical invariant.
 Second, under fast optical driving it is stiff, which motivates fourth-order
-Runge–Kutta integration rather than the leapfrog scheme used for the fields.
+Runge-Kutta integration rather than the leapfrog scheme used for the fields.
 M is stored at the positions of H, and each RK4 step is driven by the current
-field H^n.
+field $H^n$.
 
 **Two-way coupling.** The optical magnetic field enters the LLG equation as
-the driving field H; in turn, the magnetization enters Faraday's law through
-B = μ₀(H + M), so a change of M during a step feeds back into H. It is this
-back-action that produces the magneto-optical observables studied here: the
+the driving field H, and the magnetization enters Faraday's law through
+$\mathbf{B} = \mu_0(\mathbf{H} + \mathbf{M})$, so a change of M during a step feeds back into H. This
+back-action produces the magneto-optical observables studied here: the
 difference between a simulation with the back-action enabled ("closed") and
 disabled ("open") isolates the effect of the magnetization on the light.
 
 **Magnitude of the effect.** For the film thicknesses and pulse energies
-considered, the open−closed field difference is of order 10⁻⁹ of the driving
+considered, the open-closed field difference is of order 10⁻⁹ of the driving
 amplitude. This sets how much numerical noise a run may accumulate over 10⁷
 steps, and therefore which arithmetic precision is adequate for which
 observable. Section 8.8 describes how precision is selected, and Section 9.5
@@ -148,8 +180,8 @@ compares the two choices.
 
 **Polarization eigenmodes.** In a magnetized medium the circular polarization
 states σ± are the propagation eigenmodes, with slightly different refractive
-indices (circular birefringence). Linearly polarized light — an equal
-superposition of σ+ and σ− — therefore experiences Faraday rotation of its
+indices (circular birefringence). Linearly polarized light, an equal
+superposition of σ+ and σ−, therefore experiences Faraday rotation of its
 polarization plane, at a rate proportional to the index difference. Purely
 circular excitation, as used in our presets, experiences the same physics as
 a phase shift of the driven eigenmode rather than a rotation; both

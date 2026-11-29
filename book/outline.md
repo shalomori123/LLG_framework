@@ -132,7 +132,7 @@ eigenmode phase shift Δarg F₋(z) ≈ 5×10⁻⁹ rad (line plot from
 `analysis/faraday_rotation.py`) + the σ± eigenmode explanation.
 - **9.6 Performance:** runtime table CPU vs GPU per preset; launch-bound vs
 bandwidth-bound regimes; batching; space-scaling Figures 9.7–9.8; profile
-Table 9.5; CPU-fp32 control experiment (~1.01×).
+Table 9.6; CPU-fp32 control experiment (~1.01×).
 - **9.7 Performance evaluation vs objectives:** goals met per Introduction.
 
 ## 10. Discussion (10 pts — 2–3 paragraphs)
@@ -178,9 +178,9 @@ programming guide; CuPy; Nsight.
 | 4 | ~~Advisors' exact paper references~~ **DONE** (refs 1–2); still missing: exact Choi et al. 2017 citation, Sullivan edition | §6, §13 | ½ hr |
 | 5 | Remake conservation figure as line plot | §9.4 | ½ hr |
 | 6 | Final bundles (lab PC) at both precisions, produced by the unified framework | §9.4–9.5 | reuse #7 session |
-| 7 | Lab session with the unified framework: `validation/compare_with_partner.py` (fp32 and fp64), `benchmarks/profile_modes.py` (all modes), re-time Table 9.4, fill the fp32/fp64 columns of Table 9.3 | §9.2, §9.5, §9.6 (all **[re-run]** marks) | ½ day |
-| 8 | `benchmarks/profile_modes.py --presets full_width rt --precisions fp64 --batches 1 --nsys --ncu`, fill Table 9.5 | §9.6 | 1–2 hr |
+| 7 | ~~profile_modes all modes, re-time Table 9.4~~ **DONE** (Tables 9.4–9.6 from `res/` 2026-11-16, full-length fp64). `validation/compare_with_partner.py` **DONE** on Colab T4 (30k steps, all ALL OK). Optional: long rt check that reaches the material (`--preset rt --steps 1000000`) | §9.2 | ~20 min T4 |
+| 8 | ~~nsys~~ **DONE**. Nsight Compute failed (ERR_NVGPUCTRPERM): needs an admin to enable GPU performance counters in the NVIDIA Control Panel on the lab PC; optional | §9.6 | ¼ hr |
 | 9 | Update poster diagrams (batch dimension, in-place updates) | §8 Figures 8.1–8.2 | 1 hr |
-| 10 | `benchmarks/scaling_sweep.py` → Figures 9.7–9.8; replace "expect" in §9.6 with the measured crossover and plateau | §9.6 | ~1 hr GPU |
+| 10 | ~~scaling sweep~~ **DROPPED** for time: §9.6 explains the speedup growth from the two measured presets; Figures 9.7–9.8 removed | §9.6 | — |
 | 11 | Book versions of the analysis figures (no titles, bars → lines, legend "lab previous method"): `advisor_view_compare.py` → Figures 9.1 + 9.3, `make_poster_mo_signal.py` → Figure 9.4 | §9.2–9.5 | 1–2 hr |
 | 12 | Verify the Sullivan section names cited in §7 against the edition used | §7 | ¼ hr |
