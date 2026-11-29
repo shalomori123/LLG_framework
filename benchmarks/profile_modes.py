@@ -74,6 +74,8 @@ def scaled_snapshots(preset_name, steps):
     import numpy as np
     import sim_config as cfg
     full = cfg.build_preset(preset_name)
+    if steps >= full["simulation_time"]:
+        return full["save_time"]
     count = int(round(len(full["save_time"]) * steps / full["simulation_time"]))
     return np.linspace(0, steps - 1, count).astype(int) if count else np.array([], dtype=int)
 
