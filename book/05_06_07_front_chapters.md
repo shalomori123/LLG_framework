@@ -33,7 +33,8 @@ reference results.
 
 **Scope.** The framework treats one-dimensional layered geometries: a thin
 magnetic film (Co, Fe, or Ni) with a conductive cap (Au or Pt) in vacuum,
-excited by a femtosecond-picosecond Gaussian pulse at λ = 784 nm. Two
+excited by a sub-picosecond to picosecond Gaussian pulse (FWHM 0.22-1.1 ps)
+at λ = 784 nm. Two
 simulation presets are provided: a subwavelength high-resolution grid for
 in-material magnetization dynamics, and a propagation-scale grid for
 reflection/transmission analysis. The implementation targets a single NVIDIA
@@ -159,8 +160,13 @@ $$\gamma_{LL} = \frac{\gamma}{1+\alpha^2}, \qquad \lambda = \alpha \gamma_{LL}$$
 
 Two properties matter here. First, the equation preserves |M| exactly (both
 terms are perpendicular to M), which provides a sharp numerical invariant.
-Second, under fast optical driving it is stiff, which motivates fourth-order
-Runge-Kutta integration rather than the leapfrog scheme used for the fields.
+Second, the effects of interest are of order 10⁻⁹ of the magnetization, so
+the integration error of M must stay far below that level. This is why we
+use fourth-order Runge-Kutta rather than the second-order leapfrog scheme
+used for the fields: at the field time step M precesses by only
+10⁻⁸-10⁻⁷ rad per step, so the RK4 truncation error, which scales as the
+fifth power of this angle, lies far below double-precision rounding. The
+equation is not stiff at this step, so an explicit method suffices.
 M is stored at the positions of H, and each RK4 step is driven by the current
 field $H^n$.
 
@@ -178,11 +184,13 @@ steps, and therefore which arithmetic precision is adequate for which
 observable. Section 8.8 describes how precision is selected, and Section 9.5
 compares the two choices.
 
-**Polarization eigenmodes.** In a magnetized medium the circular polarization
-states σ± are the propagation eigenmodes, with slightly different refractive
-indices (circular birefringence). Linearly polarized light, an equal
-superposition of σ+ and σ−, therefore experiences Faraday rotation of its
-polarization plane, at a rate proportional to the index difference. Purely
-circular excitation, as used in our presets, experiences the same physics as
-a phase shift of the driven eigenmode rather than a rotation; both
-observables are extracted in Section 9.5.
+**Polarization eigenmodes.** In our presets the magnetization lies in the
+film plane, along x, while the light propagates along z. M responds only to
+the component of H perpendicular to it, and in one dimension $B_z$ is
+constant, so to first order the medium acts on the $(E_x, H_y)$ polarization
+and leaves $(E_y, H_x)$ unchanged. The propagation eigenmodes are therefore
+the two linear polarizations along and across M, and the circularly polarized
+pulse of our presets, an equal superposition of the two, is not an
+eigenmode. Its back-action appears as a small change of the field and of the
+reflected and entering energy (Section 9.5), not as a Faraday rotation, which
+requires M along the propagation direction (Chapter 10).

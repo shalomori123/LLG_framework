@@ -12,7 +12,8 @@ Testing ran at three levels, from the arithmetic up to the physics.
    - GPU against the CPU method, over full-length runs;
    - each optimization stage against the stage before it.
 2. **Physical invariants.** |M| must be conserved by the LLG equation, and
-   R + T ≈ 1 must hold for energy. The building blocks (pulse, vacuum
+   the reflected and entering energies must add up to the incident energy
+   (R + T ≈ 1, with T as defined in Section 9.3). The building blocks (pulse, vacuum
    propagation, dielectric and conductive interfaces, free precession) were
    verified separately in notebooks.
 3. **Lab reference results.** The reflection/transmission and magnetization
@@ -33,7 +34,7 @@ the grid and the energy flow at the probes. The pulse enters from the left,
 is mostly reflected at the metal stack, and a small part passes through
 (Figure 9.1b, the probe after the conductor).
 
-![Figure 9.1: Full-length GPU run, Co/Pt closed system, full_width preset, float64. (a) H_x along the grid at several times [A/m vs cell index]; the dashed vertical lines mark the magnetic layer (cells 8-47) and the end of the Pt cap (cell 55). (b) Poynting flux S_z(t) at four probes [10¹² W/m² vs ps]: entry (cell 4), start of the magnetic layer (cell 8), magnetic/conductor interface (cell 47) and end of the conductor (cell 55); the vertical lines are the pulse half-maximum time t_hm and the integration limits t₁ (end of the incident pulse) and t₂ (second bounce).](figures/fig9_1_run_overview.png)
+![Figure 9.1: Full-length GPU run, Co/Pt closed system, full_width preset, float64. (a) H_x along the grid at several times [A/m vs cell index]; the vertical lines mark the magnetic/Pt interface (cell 47) and the end of the Pt cap (cell 55), so the magnetic layer is cells 8-46 (39 cells) and the Pt cap cells 47-54 (Appendix A). (b) Poynting flux S_z(t) at four probes [10¹² W/m² vs ps]: entry (cell 4), start of the magnetic layer (cell 8), magnetic/conductor interface (cell 47) and end of the conductor (cell 55); the vertical lines are the pulse half-maximum time t_hm and the integration limits t₁ (end of the incident pulse) and t₂ (second bounce).](figures/fig9_1_run_overview.png)
 
 Figure 9.2 places the magnetization of the same GPU run next to the output of
 the lab's previous CPU method. The precession at the first magnetic cell
@@ -44,7 +45,7 @@ profiles decay across the layer. The two columns cannot be told apart.
 
 ## 9.3 Validation against the lab's reference results
 
-**Table 9.1. Reflection (R) and transmission (T) energy ratios.**
+**Table 9.1. Reflection (R) and transmission into the stack (T) energy ratios.**
 
 | Material | R (lab reference) | R (this work) | T (lab reference) | T (this work) | R+T |
 |---|---|---|---|---|---|
@@ -56,9 +57,15 @@ and in float64 alike. The two systems differ in damping (α = 0.025 vs 0.06)
 and conductivity, so the agreement does not rest on a single parameter set.
 
 R and T are energy ratios: the Poynting flux S_z = E_x·H_y − E_y·H_x is
-integrated in time at a probe before the material (incident and reflected
-pulses, separated in time by the vacuum gap) and at a probe after it
-(transmitted pulse), as in Figure 9.1b. The `rt` preset makes the vacuum gap
+integrated in time at a probe near the source (incident and reflected
+pulses, separated in time by the vacuum gap) and at the probe at the start of
+the magnetic layer, as in the lab's reference analysis. T is therefore the
+fraction of the pulse that enters the metal stack, absorbed or transmitted,
+and R + T = 1 checks energy conservation between the source and the film.
+Probes at the Co/Pt interface and behind the cap split the entering energy
+further (Co/Pt, float64): of the 8.717% that enters, 8.268% is absorbed in the
+magnetic layer, 0.377% in the cap and 0.072% leaves through the back of the
+stack, consistent with Figure 9.1b. The `rt` preset makes the vacuum gap
 long enough for the incident and reflected pulses to separate completely
 (Figure 9.3).
 
@@ -68,20 +75,25 @@ long enough for the incident and reflected pulses to separate completely
 
 | Observable | Lab reference | This work | Agreement |
 |---|---|---|---|
-| m_z/M (closed) ×10⁻⁵ | −0.0249 | −0.0232 (CPU float64) | 93% |
-| Δ(m_y/M) open-closed ×10⁻⁹ | −2.237 | −1.586 (float64) / −2.057 (float32) | 71% / 92% |
-| Δ(m_z/M) open-closed ×10⁻⁹ | −0.0556 | −0.0394 (float64) | 71% |
+| m_z/M (closed) ×10⁻⁵ | −0.0249 | −0.0232 (GPU and CPU float64) | 93% |
+| Δ(m_y/M) open-closed ×10⁻⁹ | −2.237 | −3.172 (GPU float64) / −1.586 (CPU float64) | 142% / 71% |
+| Δ(m_z/M) open-closed ×10⁻⁹ | −0.0556 | −0.0790 (GPU float64) / −0.0394 (CPU float64) | 142% / 71% |
 
-The remaining magnetization observables agree to 70-93%. Chapter 10 discusses
-the gap: the post-processing script of the previous method was not
-preserved, so part of it comes from reconstructing that post-processing.
+The absolute m_z/M agrees to 93%. For the open-closed differences the float64
+GPU kernels give exactly twice the float64 CPU values, because the CPU method
+applies only half of the H_z back-action (Chapter 10); the lab reference lies
+between the two, a factor of ≈√2 from each. Chapter 10 discusses this gap: the
+post-processing script of the previous method was not preserved, so part of
+it comes from reconstructing that post-processing.
 
 ## 9.4 Conservation of |M|
 
 After 2×10⁷ steps at float64, the largest per-cell deviation
-|M(z, t_final)|/Ms − 1 is 2.36×10⁻¹³ on the GPU and 2.35×10⁻¹³ in the lab's
-previous CPU method, the double-precision floor. RK4 with the per-cell |M| in
-the damping term keeps the LLG invariant over the whole run.
+|M(z, t_final)|/|M(z, 0)| − 1 is 2.36×10⁻¹³ on the GPU and 2.35×10⁻¹³ in the
+lab's previous CPU method. Both terms of the LLG equation are perpendicular to
+M, so the equation itself conserves |M|; the remaining deviation is RK4
+truncation and rounding, which stays at the double-precision floor over the
+whole run.
 
 ## 9.5 The magneto-optical signal and the precision trade-off
 
@@ -90,9 +102,10 @@ not act back on the field) and the closed system (two-way coupling). The
 magnetization imprints a field difference ΔH_x(z) of order 10⁻⁹-10⁻¹⁰ of the
 driving amplitude, growing across the magnetic layer.
 
-The preset drives pure σ⁻ circular light, an eigenmode of the magnetized
-medium. The effect therefore appears as a phase shift of that eigenmode rather
-than a rotation, accumulating to ≈5×10⁻⁹ rad across the layer and constant
+The preset drives σ⁻ circular light with M in the film plane, a geometry in
+which circular light is not an eigenmode (Section 7). The back-action
+therefore does not rotate a polarization plane; it appears as a phase shift of
+the field, accumulating to ≈5×10⁻⁹ rad across the layer and constant
 downstream.
 
 **Choice of precision.** Because the signal is so small, the same runs were
@@ -107,16 +120,16 @@ open-closed differences do not.
 |---|---|---|
 | Max deviation from the CPU method (E / H), `full_width`, 2×10⁷ steps | ~5×10⁻⁶ / ~2×10⁻⁶ | not diffed element-wise; invariants and R/T at the float64 floor |
 | R / T (`rt`) | 0.91267 / 0.08717 | 0.91267 / 0.08717 |
-| Δ(m_y/M) open-closed ×10⁻⁹ (reference −2.237) | −2.057 | −1.586* |
-| Δ(m_z/M) open-closed ×10⁻⁹ (reference −0.0556) | −201.4 (~3600×, rounding floor) | −0.0394* |
+| Δ(m_y/M) open-closed ×10⁻⁹ | −2.057 | −3.172* |
+| Δ(m_z/M) open-closed ×10⁻⁹ | −201.4 (~2500×, rounding floor) | −0.0790* |
 | ΔR / ΔT open-closed (`rt`) | below the rounding floor | 3.0×10⁻⁹ / −1.9×10⁻⁹ |
 | Production time per step, one case, `full_width` (RTX 4090) | 7% shorter | 23.0 µs (7 m 44 s per run) |
 | Production time per step, one case, `rt` (RTX 4090) | 29% shorter | 51.7 µs (1 m 46 s per run) |
 
-*\* float64 value of the CPU method (71% of the reference for both), which
-the float64 GPU kernel shares: both evaluate the same operations in IEEE
-float64. The float32 Δ(m_y/M) lies closer to the reference (92%), but at
-this scale it already contains float32 rounding, as the Δ(m_z/M) row shows.*
+*\* Exactly twice the float64 CPU values (−1.586 / −0.0394), which apply
+only half of the H_z back-action (Table 9.2, Chapter 10). The float32
+Δ(m_y/M) is 35% below the float64 value: at this scale float32 rounding
+already distorts it, and for Δ(m_z/M) it dominates completely.*
 
 The trade-off is therefore narrow. float32 is sufficient for the
 reflection/transmission ratios, the magnetization dynamics and the larger
@@ -137,7 +150,7 @@ back-action is no longer a small perturbation and the growth saturates.
 
 ![Figure 9.4: Final magnetization across the magnetic layer, closed (solid) vs open (dashed) system, for Ms scaled by 1, 10, 100, 1000 and 10⁴ (columns). Top: M_y; bottom: M_z [A/m vs in-material distance, nm]. Co/Pt, full_width preset, GPU float64.](figures/fig9_4_ms_profiles.png)
 
-![Figure 9.5: Open-closed difference of m_y/M and m_z/M vs the Ms scale factor (log-log); the dotted line has slope 1. The sweep script normalizes the difference so that its values at the physical Ms (−3.17×10⁻⁹ and −7.9×10⁻¹¹) are twice those of Table 9.2.](figures/fig9_5_ms_scaling.png)
+![Figure 9.5: Open-closed difference of m_y/M and m_z/M vs the Ms scale factor (log-log); the dotted line has slope 1. The sweep was run with the earlier float64 GPU runner. At the physical Ms it gives −3.17×10⁻⁹ and −7.9×10⁻¹¹, twice the float64 CPU values of Table 9.2, while its absolute m_z/M (−0.0232×10⁻⁵) equals the CPU value. The factor of 2 comes from the CPU method, which applies only half of the H_z back-action (Chapter 10); the GPU kernels apply it in full. The slope-1 scaling does not depend on it.](figures/fig9_5_ms_scaling.png)
 
 ## 9.6 Performance
 
@@ -152,8 +165,12 @@ float64, full-length runs with all outputs written to disk).**
 | R/T, all 12 cases (`rt`), one launch | 240,889 | 2,046,297 | - | 27 m 37 s | - |
 
 *GPU times: `benchmarks/profile_modes.py --full --precisions fp64 --batches 1 12`,
-production loop per step × time steps. CPU times: the lab's previous method on
-the lab PC.*
+production loop per step × time steps. CPU times: full measured runs of the
+lab's original CPU program, as used before this project, on the lab PC. The
+reference-swapping fix of Section 8.1 alone makes that CPU code about 3.4×
+faster on `full_width` (36 min instead of 2 h 01 m). The 12-case CPU time is
+twelve sequential runs, as the original program runs the cases; on a
+multi-core CPU, parallel processes would shorten it.*
 
 **Two regimes.** The speedup depends on the grid size because the bottleneck
 changes:
@@ -170,7 +187,7 @@ changes:
 - *2.4×10⁵ cells, memory-bound only when batched.* One `rt` case keeps
   its 23 MB state inside the 72 MB L2 cache, and its kernels run at an
   effective 3.3 TB/s, more than the DRAM can deliver. That step is again
-  dominated by the host (17.6 µs GPU out of 52 µs), mostly the 299 full-grid
+  dominated by the host (17.3 µs GPU out of 51.7 µs), mostly the 299 full-grid
   snapshots (4.6 GB) written during the run. With 12 cases the state is
   360 MB, the kernels stream from DRAM at 92% of its peak and the GPU is
   busy 93% of the step: the hardware limit.
@@ -188,7 +205,7 @@ full-length runs).**
 |---|---|---|---|
 | `full_width` (78 cells) | 7 m 44 s | 1 m 13 s | 6.3× faster |
 | `rt` (240,889 cells) | 1 m 46 s | 2 m 18 s | 1.3× slower |
-| GPU time per step and case, `rt` (Nsight Systems) | 17.8 µs | 61.1 µs | 3.4× slower |
+| GPU time per step and case, `rt` (CUDA graph, short runs as in Table 9.6) | 17.3 µs | 63.7 µs | 3.7× slower |
 
 **Speedup and grid size.** The `rt` grid has 3,090 times more
 cells than `full_width`, yet its step takes only 2.2 times longer (51.7 vs
@@ -199,8 +216,7 @@ cost. The time per cell update falls accordingly, from 295 ns to 0.21 ns. The
 CPU method pays for every cell, so its time grows with the grid, and the
 speedup rises from 16× to 510×. Above the size at which the state leaves the
 L2 cache (the 12-case `rt` run), the GPU time grows in proportion to the
-bytes moved, and the speedup is bounded by the ratio of the memory
-bandwidths. Figure 9.6 summarizes these trends.
+bytes moved. Figure 9.6 summarizes these trends.
 
 ![Figure 9.6: Performance vs grid size, float64, RTX 4090, at the two presets (78 and 240,889 cells). (a) Time per step and per case [µs]: the lab's previous CPU method, the GPU with one case per launch, the GPU with 12 cases per launch (per case), and the pure GPU time of one case (CUDA graph, no launch or output cost). (b) Speedup over the CPU method for one and for 12 cases per launch.](figures/fig9_6_performance.png)
 
@@ -245,7 +261,7 @@ should write to a fast local disk or flush the files periodically.
 **Precision and speed.** In identical short runs, float32 shortens the
 production step by 7% on `full_width` (host-bound, so the precision hardly
 matters) and by 29% on one `rt` case. The GPU time alone halves on `rt`
-(from 17.3 to 9.0 µs) and with 12 cases (from 752 to 374 µs), where half the bytes per
+(from 17.3 to 9.0 µs) and with 12 cases (from 764 to 374 µs), where half the bytes per
 cell means half the time at the bandwidth limit.
 
 **Control experiment.** The CPU code run at float32 is only ~1.01× faster than
