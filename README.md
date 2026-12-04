@@ -4,6 +4,16 @@
 Landau-Lifshitz-Gilbert equation (RK4), for a magnetic layer + conductive cap
 excited by a circularly polarized laser pulse.
 
+## Repositories
+
+- This repo (GPU implementation): <https://github.com/shalomori123/LLG_framework>
+- Partner repo (optimized CPU version, validation and comparison with the
+  lab's reference results): <https://github.com/asiflevi/llg_framework_cpu_version_updated>
+
+Most of the validation (CPU vs GPU comparisons, reference-value tables,
+reflection/transmission and magnetization checks) lives in the partner repo,
+under `comparison/` and `verification/`.
+
 ## GPU simulation (`gpu_tools/`)
 
 | File | Role |
@@ -46,7 +56,10 @@ Results go to `simulation_result/<preset>/<material>_<state>.simdata/`
 
 `validation/compare_with_partner.py` runs the same truncated Co_Pt cases
 through this code and the partner repo's GPU backends and prints the max
-relative difference per output array.
+relative difference per output array (`--partner-repo` points to a local
+clone of the partner repo). `validation/colab_checks.py` recomputes the
+open-closed magnetization differences and R/T from full-length bundles.
+The remaining validation is in the partner repo (see above).
 
 ## Benchmarks (`benchmarks/`)
 
